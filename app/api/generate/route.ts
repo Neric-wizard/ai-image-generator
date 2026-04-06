@@ -1,39 +1,73 @@
 import { NextResponse } from "next/server";
+import Replicate from "replicate";
+
+const replicate = new Replicate({
+  auth: process.env.REPLICATE_API_TOKEN,
+});
 
 export async function POST(req: Request) {
+  const { prompt } = await req.json();
+
+  if (!prompt) {
+    return NextResponse.json({ error: "Prompt is required" }, { status: 400 });
+  }
+
   try {
-    const { prompt } = await req.json();
+    // Run 4 parallel generations for variations
+    const outputs = await Promise.all([
+      replicate.run("stability-ai/stable-diffusion:db21e45d3f7023abc2a46ee38a23973f6dce16bb082a930b0c49861f96d1e5bf", {
+        input: { 
+          prompt: prompt,
+          negative_prompt: "ugly, blurry, low quality, deformed",
+          width: 512, 
+          height: 512,
+          num_outputs: 1,
+          scheduler: "DPMSolverMultistep",
+          num_inference_steps: 25,
+        }
+      }),
+      replicate.run("stability-ai/stable-diffusion:db21e45d3f7023abc2a46ee38a23973f6dce16bb082a930b0c49861f96d1e5bf", {
+        input: { 
+          prompt: prompt,
+          negative_prompt: "ugly, blurry, low quality, deformed",
+          width: 512, 
+          height: 512,
+          num_outputs: 1,
+          scheduler: "DPMSolverMultistep",
+          num_inference_steps: 25,
+        }
+      }),
+      replicate.run("stability-ai/stable-diffusion:db21e45d3f7023abc2a46ee38a23973f6dce16bb082a930b0c49861f96d1e5bf", {
+        input: { 
+          prompt: prompt,
+          negative_prompt: "ugly, blurry, low quality, deformed",
+          width: 512, 
+          height: 512,
+          num_outputs: 1,
+          scheduler: "DPMSolverMultistep",
+          num_inference_steps: 25,
+        }
+      }),
+      replicate.run("stability-ai/stable-diffusion:db21e45d3f7023abc2a46ee38a23973f6dce16bb082a930b0c49861f96d1e5bf", {
+        input: { 
+          prompt: prompt,
+          negative_prompt: "ugly, blurry, low quality, deformed",
+          width: 512, 
+          height: 512,
+          num_outputs: 1,
+          scheduler: "DPMSolverMultistep",
+          num_inference_steps: 25,
+        }
+      }),
+    ]);
 
-    if (!prompt) {
-      return NextResponse.json({ error: "Prompt is required" }, { status: 400 });
-    }
-
-    const encodedPrompt = encodeURIComponent(prompt);
-    const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=1024&height=1024&nologo=true`;
+    const images = outputs.map(output => Array.isArray(output) ? output[0] : output);
     
-    // Fetch the image to verify it works
-    const response = await fetch(imageUrl);
-    const contentType = response.headers.get("content-type");
-    
-    console.log("Content-Type:", contentType);
-    
-    if (!contentType?.startsWith("image/")) {
-      // If not an image, return error
-      return NextResponse.json({ 
-        error: "Failed to generate image. Try a different prompt." 
-      }, { status: 500 });
-    }
-    
-    // Convert to base64 to ensure proper image format
-    const arrayBuffer = await response.arrayBuffer();
-    const base64 = Buffer.from(arrayBuffer).toString("base64");
-    const dataUrl = `data:${contentType};base64,${base64}`;
-    
-    return NextResponse.json({ image: dataUrl });
-  } catch (error: any) {
+    return NextResponse.json({ images });
+  } catch (error) {
     console.error("Error:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to generate image" },
+      { error: "Failed to generate variations" },
       { status: 500 }
     );
   }

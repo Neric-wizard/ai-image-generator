@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Sparkles, Download, Loader2, Copy, Check, RefreshCw, 
-  Image as ImageIcon, Zap, ArrowRight, Share2, Trash2
+  Image as ImageIcon, Zap, ArrowRight, Share2, Trash2, Layers
 } from "lucide-react";
 
 export default function ImageGenerator() {
@@ -15,9 +15,11 @@ export default function ImageGenerator() {
   const [copied, setCopied] = useState(false);
   const [history, setHistory] = useState<{ prompt: string; image: string }[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [variations, setVariations] = useState<string[]>([]);
+  const [showVariations, setShowVariations] = useState(false);
+  const [variationsLoading, setVariationsLoading] = useState(false);
 
   useEffect(() => {
-    // Load history from localStorage
     const saved = localStorage.getItem("ai-image-history");
     if (saved) {
       setHistory(JSON.parse(saved));
@@ -58,9 +60,38 @@ export default function ImageGenerator() {
     setLoading(false);
   };
 
-  const downloadImage = async () => {
-    if (!image) return;
-    const response = await fetch(image);
+  const generateVariations = async () => {
+    if (!prompt.trim()) return;
+    
+    setVariationsLoading(true);
+    setError("");
+    setVariations([]);
+    setShowVariations(true);
+
+    try {
+      const response = await fetch("/api/generate-variations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
+      });
+
+      const data = await response.json();
+      
+      if (data.error) {
+        setError(data.error);
+      } else {
+        setVariations(data.images);
+      }
+    } catch {
+      setError("Something went wrong. Please try again.");
+    }
+    setVariationsLoading(false);
+  };
+
+  const downloadImage = async (imageUrl?: string) => {
+    const imgToDownload = imageUrl || image;
+    if (!imgToDownload) return;
+    const response = await fetch(imgToDownload);
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -169,6 +200,7 @@ export default function ImageGenerator() {
                 <button
                   onClick={() => setShowHistory(!showHistory)}
                   className="px-4 py-4 bg-gray-800/50 border border-gray-700 rounded-xl hover:bg-gray-700 transition"
+                  title="History"
                 >
                   <ImageIcon size={20} className="text-gray-400" />
                 </button>
@@ -255,7 +287,7 @@ export default function ImageGenerator() {
 
                 <div className="flex flex-wrap gap-3">
                   <button
-                    onClick={downloadImage}
+                    onClick={() => downloadImage()}
                     className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-purple-600 hover:bg-purple-700 rounded-xl text-white font-medium transition"
                   >
                     <Download size={18} />
@@ -274,6 +306,14 @@ export default function ImageGenerator() {
                   >
                     <RefreshCw size={18} />
                     Regenerate
+                  </button>
+                  <button
+                    onClick={generateVariations}
+                    disabled={variationsLoading}
+                    className="flex items-center justify-center gap-2 px-4 py-3 bg-purple-600/20 hover:bg-purple-600/30 rounded-xl text-purple-400 font-medium transition border border-purple-500/30"
+                  >
+                    <Layers size={18} />
+                    Variations
                   </button>
                 </div>
               </div>
@@ -330,6 +370,66 @@ export default function ImageGenerator() {
                       </div>
                     ))}
                   </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Variations Modal */}
+        <AnimatePresence>
+          {showVariations && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+              onClick={() => setShowVariations(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.9 }}
+                animate={{ scale: 1 }}
+                exit={{ scale: 0.9 }}
+                className="bg-gray-900 rounded-2xl border border-gray-800 max-w-4xl w-full max-h-[85vh] overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex justify-between items-center p-4 border-b border-gray-800">
+                  <h3 className="text-lg font-semibold text-white">
+                    4 Variations
+                    {variationsLoading && <Loader2 size={16} className="inline ml-2 animate-spin" />}
+                  </h3>
+                  <button
+                    onClick={() => setShowVariations(false)}
+                    className="p-2 hover:bg-gray-800 rounded-lg transition"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="p-4 overflow-y-auto max-h-[70vh]">
+                  {variationsLoading ? (
+                    <div className="flex justify-center items-center py-20">
+                      <div className="relative">
+                        <div className="w-16 h-16 border-4 border-purple-500/20 border-t-purple-500 rounded-full animate-spin" />
+                        <Sparkles className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-purple-400" size={20} />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-4">
+                      {variations.map((img, idx) => (
+                        <div key={idx} className="rounded-lg overflow-hidden bg-gray-800 border border-gray-700">
+                          <img src={img} alt={`Variation ${idx + 1}`} className="w-full" />
+                          <div className="p-3 flex gap-2">
+                            <button
+                              onClick={() => downloadImage(img)}
+                              className="flex-1 text-center px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm transition"
+                            >
+                              Download
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </motion.div>
             </motion.div>
