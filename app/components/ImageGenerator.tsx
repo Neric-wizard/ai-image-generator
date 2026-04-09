@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Sparkles, Download, Loader2, Copy, Check, RefreshCw, 
-  Image as ImageIcon, Zap, ArrowRight, Share2, Trash2, Layers
+  Image as ImageIcon, Zap, ArrowRight, Layers
 } from "lucide-react";
 
 export default function ImageGenerator() {
@@ -413,7 +413,7 @@ export default function ImageGenerator() {
                         <Sparkles className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-purple-400" size={20} />
                       </div>
                     </div>
-                  ) : (
+                  ) : variations.length > 0 ? (
                     <div className="grid grid-cols-2 gap-4">
                       {variations.map((img, idx) => (
                         <div key={idx} className="rounded-lg overflow-hidden bg-gray-800 border border-gray-700">
@@ -428,6 +428,11 @@ export default function ImageGenerator() {
                           </div>
                         </div>
                       ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-20 text-gray-400">
+                      <p>No variations generated yet.</p>
+                      <p className="text-sm mt-2">Click "Variations" to generate 4 unique images.</p>
                     </div>
                   )}
                 </div>
